@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using DisperSim3D.Geometry;
 using DisperSim3D.Models;
+using DisperSim3D.Physics;
 
 namespace DisperSim3D.Core
 {
@@ -23,34 +24,10 @@ namespace DisperSim3D.Core
         /// axis is handled by the degenerate branch rather than dividing by zero.
         /// </summary>
         public static bool SegmentHitsBox(Point3D origin, Point3D target, BoundingBox box)
-        {
-            if (box == null) return false;
+            => box != null && BoxOccluder.SegmentHitsBox(ToVec(origin), ToVec(target), ToBox(box));
 
-            double tmin = 0.0, tmax = 1.0;
-
-            if (!ClipAxis(origin.X, target.X - origin.X, box.Min.X, box.Max.X, ref tmin, ref tmax)) return false;
-            if (!ClipAxis(origin.Y, target.Y - origin.Y, box.Min.Y, box.Max.Y, ref tmin, ref tmax)) return false;
-            if (!ClipAxis(origin.Z, target.Z - origin.Z, box.Min.Z, box.Max.Z, ref tmin, ref tmax)) return false;
-
-            return true;
-        }
-
-        private static bool ClipAxis(double origin, double direction, double min, double max,
-            ref double tmin, ref double tmax)
-        {
-            const double epsilon = 1e-12;
-
-            if (Math.Abs(direction) < epsilon)
-                return origin >= min && origin <= max;   // parallel: in or out for good
-
-            double t1 = (min - origin) / direction;
-            double t2 = (max - origin) / direction;
-            if (t1 > t2) { double swap = t1; t1 = t2; t2 = swap; }
-
-            if (t1 > tmin) tmin = t1;
-            if (t2 < tmax) tmax = t2;
-            return tmin <= tmax;
-        }
+        internal static Vec3 ToVec(Point3D p) => new Vec3(p.X, p.Y, p.Z);
+        internal static Box ToBox(BoundingBox b) => new Box(b.Min.X, b.Min.Y, b.Min.Z, b.Max.X, b.Max.Y, b.Max.Z);
 
         /// <summary>True when any box in <paramref name="obstacles"/> crosses the segment.</summary>
         public static bool SegmentBlocked(Point3D origin, Point3D target, IList<BoundingBox> obstacles)
@@ -71,70 +48,32 @@ namespace DisperSim3D.Core
         /// </summary>
         public sealed class Occluder
         {
-            private readonly BoundingBox[] _boxes;
-            private readonly BoundingBox _bounds;
+            private readonly BoxOccluder _inner;
 
-            private Occluder(BoundingBox[] boxes, BoundingBox bounds)
-            {
-                _boxes = boxes;
-                _bounds = bounds;
-            }
+            private Occluder(BoxOccluder inner) { _inner = inner; }
+
+            /// <summary>The same boxes as the shared library's occluder, for the shared radiation models.</summary>
+            public IOccluder Shared => _inner;
 
             /// <summary>Number of boxes; zero means every query answers "clear".</summary>
-            public int BoxCount => _boxes.Length;
+            public int BoxCount => _inner.BoxCount;
 
             /// <summary>Builds an occluder, or returns null when there is nothing to
             /// occlude — callers can then skip the shading work entirely.</summary>
             public static Occluder From(IList<BoundingBox> obstacles)
             {
                 if (obstacles == null || obstacles.Count == 0) return null;
-
-                var boxes = new List<BoundingBox>(obstacles.Count);
-                double minX = double.MaxValue, minY = double.MaxValue, minZ = double.MaxValue;
-                double maxX = double.MinValue, maxY = double.MinValue, maxZ = double.MinValue;
-
-                foreach (var box in obstacles)
-                {
-                    if (box == null) continue;
-                    boxes.Add(box);
-                    if (box.Min.X < minX) minX = box.Min.X;
-                    if (box.Min.Y < minY) minY = box.Min.Y;
-                    if (box.Min.Z < minZ) minZ = box.Min.Z;
-                    if (box.Max.X > maxX) maxX = box.Max.X;
-                    if (box.Max.Y > maxY) maxY = box.Max.Y;
-                    if (box.Max.Z > maxZ) maxZ = box.Max.Z;
-                }
-
-                if (boxes.Count == 0) return null;
-                return new Occluder(boxes.ToArray(),
-                    new BoundingBox(new Point3D(minX, minY, minZ), new Point3D(maxX, maxY, maxZ)));
+                var boxes = new List<Box>(obstacles.Count);
+                foreach (var box in obstacles) if (box != null) boxes.Add(ToBox(box));
+                var inner = BoxOccluder.From(boxes);
+                return inner == null ? null : new Occluder(inner);
             }
 
             /// <summary>True when geometry blocks the line of sight between the two points.</summary>
-            public bool Blocks(Point3D origin, Point3D target)
-            {
-                if (!SegmentHitsBox(origin, target, _bounds)) return false;
-                for (int i = 0; i < _boxes.Length; i++)
-                    if (SegmentHitsBox(origin, target, _boxes[i])) return true;
-                return false;
-            }
+            public bool Blocks(Point3D origin, Point3D target) => _inner.Blocks(ToVec(origin), ToVec(target));
 
             /// <summary>True when the point is inside solid geometry.</summary>
-            public bool Contains(double x, double y, double z)
-            {
-                if (x < _bounds.Min.X || x > _bounds.Max.X
-                    || y < _bounds.Min.Y || y > _bounds.Max.Y
-                    || z < _bounds.Min.Z || z > _bounds.Max.Z) return false;
-
-                for (int i = 0; i < _boxes.Length; i++)
-                {
-                    var box = _boxes[i];
-                    if (x >= box.Min.X && x <= box.Max.X
-                        && y >= box.Min.Y && y <= box.Max.Y
-                        && z >= box.Min.Z && z <= box.Max.Z) return true;
-                }
-                return false;
-            }
+            public bool Contains(double x, double y, double z) => _inner.Contains(x, y, z);
         }
     }
 }
