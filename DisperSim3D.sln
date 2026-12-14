@@ -17,6 +17,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DisperSim3D.UI.Avalonia", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DisperSim3D.Automation", "DisperSim3D.Automation\DisperSim3D.Automation.csproj", "{A0AAA4DE-15FD-4DB3-97A6-0DBF5A413FBD}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DisperSim3D.Physics", "DisperSim3D.Physics\DisperSim3D.Physics.csproj", "{3A448CB0-E0CD-46E5-B5A9-6C3DD0470358}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -111,6 +113,18 @@ Global
 		{A0AAA4DE-15FD-4DB3-97A6-0DBF5A413FBD}.Release|x64.Build.0 = Release|Any CPU
 		{A0AAA4DE-15FD-4DB3-97A6-0DBF5A413FBD}.Release|x86.ActiveCfg = Release|Any CPU
 		{A0AAA4DE-15FD-4DB3-97A6-0DBF5A413FBD}.Release|x86.Build.0 = Release|Any CPU
+		{3A448CB0-E0CD-46E5-B5A9-6C3DD0470358}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3A448CB0-E0CD-46E5-B5A9-6C3DD0470358}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3A448CB0-E0CD-46E5-B5A9-6C3DD0470358}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{3A448CB0-E0CD-46E5-B5A9-6C3DD0470358}.Debug|x64.Build.0 = Debug|Any CPU
+		{3A448CB0-E0CD-46E5-B5A9-6C3DD0470358}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{3A448CB0-E0CD-46E5-B5A9-6C3DD0470358}.Debug|x86.Build.0 = Debug|Any CPU
+		{3A448CB0-E0CD-46E5-B5A9-6C3DD0470358}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3A448CB0-E0CD-46E5-B5A9-6C3DD0470358}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3A448CB0-E0CD-46E5-B5A9-6C3DD0470358}.Release|x64.ActiveCfg = Release|Any CPU
+		{3A448CB0-E0CD-46E5-B5A9-6C3DD0470358}.Release|x64.Build.0 = Release|Any CPU
+		{3A448CB0-E0CD-46E5-B5A9-6C3DD0470358}.Release|x86.ActiveCfg = Release|Any CPU
+		{3A448CB0-E0CD-46E5-B5A9-6C3DD0470358}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

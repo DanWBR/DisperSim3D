@@ -53,6 +53,10 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\DisperSim3D.Physics\DisperSim3D.Physics.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Equinor.RvmSharp" Version="1.0.3" />
   </ItemGroup>
 

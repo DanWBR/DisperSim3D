@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The physical models that DisperSim 3D shares with other programs (DWSIM's Process Safety tools):
+    the unified integral dispersion model, the fire models and the detector placement. The library
+    depends on nothing but the base class library and keeps to C# 7.3 so that a .NET Framework 4.7.2
+    host can load it; the thermodynamics and the plant geometry come in through interfaces.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks Condition="'$(OS)' == 'Windows_NT'">net472;net10.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(OS)' != 'Windows_NT'">net10.0</TargetFrameworks>
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>DisperSim3D.Physics</RootNamespace>
+    <AssemblyName>DisperSim3D.Physics</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+</Project>
