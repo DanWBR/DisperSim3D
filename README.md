@@ -166,6 +166,8 @@ GPU selection (multi-GPU systems) and on-demand VRAM/RAM/disk sizing live under 
 
 The solution splits into a **cross-platform calculation engine** and a **Windows-only WPF UI library**, keeping the WinForms desktop app intact while letting the engine and CLI build on Linux/macOS.
 
+The models that DisperSim 3D shares with other programs live in a small library of their own, **`DisperSim3D.Physics`**: the unified integral model, the expanded jet source, the solid-flame radiation with its obstacle shading, the flash fire on a grid and the set covering solver. It builds for .NET Framework 4.7.2 and .NET 10 with C# 7.3 and doesn't depend on anything, so DWSIM's process safety tools load it too; the two-phase flash of the integral model and the plant geometry come in through interfaces (`ICloudThermo`, `IOccluder`). The engine wraps it, and the validation harness gives the same scores as before the move.
+
 ```
 DisperSim3D/                       # Calculation engine — multi-targets net10.0 + net10.0-windows
 ├── Geometry/                      # Portable types (no WPF dependency)
@@ -565,6 +567,10 @@ launch with environment variables:
 | `POST /decorations/update` | `{"name": "plant", "opacity": 0.4, "clipEnabled": true, "clipAxis": "Z", "clipValue": 11, "clipAbove": false}` — by ID or name; a clip plane cuts the model (here everything above 11 m, to see under a roof); `"obstacle": false` keeps the decoration out of the solvers' solid geometry |
 | `GET /camera` | the 3D view's camera: position and the point it looks at |
 | `POST /camera` | `{"position": [x, y, z], "target": [x, y, z]}` — moves it (Avalonia UI) |
+| `POST /project/new` | `{"path": "C:\\runs\\release.xml", "name": "...", "domainSizeM": 200, "gas": {"name", "molarMassKgMol", "lflKgM3", "uflKgM3", "heatOfCombustionJPerKg", "cryogenic"}, "meteo": {"windSpeed", "windDirectionDeg", "stability", "ambientTemperatureK", "ambientPressurePa", "relativeHumidity", "roughnessLengthM"}, "decorations": [{"path": "plant.obj", "obstacle": true}]}` — writes and opens a new project with the gas, the weather as a uniform wind field and the geometry (DWSIM sends its releases this way) |
+| `GET /simulations/levels?id=&channel=&levels=a,b` | for each level, how far the cells whose peak over time reaches it lie from the source (horizontally), in the channel's stored unit |
+| `POST /simulations/isosurface` | `{"id": "...", "channel": "Species", "level": 0.02, "path": "C:\\cloud.obj"}` — writes the isosurface of the peak field as OBJ (metres, z up) |
+| `POST /simulations/field` | `{"id": "...", "channel": "Species", "path": "C:\\cloud.dsfield"}` — writes the peak field as a binary grid (`DSF1`, the grid, its corner and cell, the unit, then float32 values with i fastest) |
 | `GET /log?after=N` | what the server did |
 
 ```bash
