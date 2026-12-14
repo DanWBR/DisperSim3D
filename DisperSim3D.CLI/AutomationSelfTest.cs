@@ -360,6 +360,36 @@ namespace DisperSim3D.CLI
                     }
                 }
 
+                // ── A project made in one call (DWSIM's process safety study) ─────
+                string objPath = Path.Combine(work, "plant.obj");
+                File.WriteAllText(objPath, "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 2 3\nf 1 2 4\nf 1 3 4\nf 2 3 4\n");
+                string newPath = Path.Combine(work, "dwsim-release.xml");
+                JsonNode? newProject = await PostJson(http, "project/new", new
+                {
+                    path = newPath,
+                    name = "V-100 gas Medium",
+                    domainSizeM = 150,
+                    gas = new { name = "Natural gas", molarMassKgMol = 0.018, lflKgM3 = 0.033, uflKgM3 = 0.1, cryogenic = false },
+                    meteo = new { windSpeed = 1.5, windDirectionDeg = 270, stability = "F", ambientTemperatureK = 298.15, relativeHumidity = 0.7, roughnessLengthM = 0.1 },
+                    decorations = new[] { new { path = objPath, name = "plant", obstacle = true } }
+                });
+                Check(newProject?["ok"]?.GetValue<bool>() == true && File.Exists(newPath) && newProject?["gases"]?.GetValue<int>() == 1 && newProject?["decorations"]?.GetValue<int>() == 1,
+                      "POST /project/new writes and opens a project with the gas, the weather and the geometry", newProject?.ToJsonString());
+                JsonNode? madeScene = await GetJson(http, "scene");
+                Check(madeScene?["name"]?.GetValue<string>() == "V-100 gas Medium", "the new project is the open one", madeScene?.ToJsonString());
+                var badNew = await http.PostAsync("project/new", new StringContent("{\"path\": \"x.dsproj\"}", Encoding.UTF8, "application/json"));
+                Check(badNew.StatusCode == HttpStatusCode.BadRequest, "a new project that isn't .xml is 400");
+                JsonNode? madeSource = await PostJson(http, "sources", new { name = "Leak", position = new[] { 0.0, 0.0, 1.0 }, gas = "Natural gas", releaseRateKgS = 2.0 });
+                JsonNode? madeSim = await PostJson(http, "simulations", new { source = "Leak", solver = "UnifiedDispersion", domainSizeM = 150 });
+                string? madeId = madeSim?["simulation"]?["id"]?.GetValue<string>();
+                Check(madeSource?["ok"]?.GetValue<bool>() == true && madeId != null, "the new project takes a source and a simulation", madeSim?.ToJsonString());
+                var noLevels = await http.GetAsync("simulations/levels?id=" + madeId + "&channel=Species&levels=0.03");
+                Check(noLevels.StatusCode == HttpStatusCode.NotFound, "the levels of a simulation without results are 404");
+                var noIso = await http.PostAsync("simulations/isosurface", new StringContent("{\"id\": \"" + madeId + "\", \"level\": 0.03, \"path\": \"x.obj\"}", Encoding.UTF8, "application/json"));
+                Check(noIso.StatusCode == HttpStatusCode.NotFound, "the isosurface of a simulation without results is 404");
+                var badChannel = await http.GetAsync("simulations/levels?id=" + madeId + "&channel=Nothing&levels=1");
+                Check(badChannel.StatusCode == HttpStatusCode.BadRequest, "an unknown channel is 400");
+
                 JsonNode? log = await GetJson(http, "log");
                 Check(log?["entries"] is JsonArray { Count: > 0 }, "GET /log reports what the server did");
 
