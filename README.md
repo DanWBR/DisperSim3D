@@ -567,10 +567,12 @@ launch with environment variables:
 | `POST /decorations/update` | `{"name": "plant", "opacity": 0.4, "clipEnabled": true, "clipAxis": "Z", "clipValue": 11, "clipAbove": false}` — by ID or name; a clip plane cuts the model (here everything above 11 m, to see under a roof); `"obstacle": false` keeps the decoration out of the solvers' solid geometry |
 | `GET /camera` | the 3D view's camera: position and the point it looks at |
 | `POST /camera` | `{"position": [x, y, z], "target": [x, y, z]}` — moves it (Avalonia UI) |
-| `POST /project/new` | `{"path": "C:\\runs\\release.xml", "name": "...", "domainSizeM": 200, "gas": {"name", "molarMassKgMol", "lflKgM3", "uflKgM3", "heatOfCombustionJPerKg", "cryogenic"}, "meteo": {"windSpeed", "windDirectionDeg", "stability", "ambientTemperatureK", "ambientPressurePa", "relativeHumidity", "roughnessLengthM"}, "decorations": [{"path": "plant.obj", "obstacle": true}]}` — writes and opens a new project with the gas, the weather as a uniform wind field and the geometry (DWSIM sends its releases this way) |
+| `POST /project/new` | `{"path": "C:\\runs\\release.xml", "name": "...", "domainSizeM": 200, "gas": {"name", "molarMassKgMol", "lflKgM3", "uflKgM3", "heatOfCombustionJPerKg", "cryogenic"}, "meteo": {"windSpeed", "windDirectionDeg", "stability", "ambientTemperatureK", "ambientPressurePa", "relativeHumidity", "roughnessLengthM"}, "decorations": [{"path": "plant.obj", "obstacle": true}]}` — writes and opens a new project with the gas, the weather as a wind field that has not run yet, and the geometry (DWSIM sends its releases this way) |
 | `GET /simulations/levels?id=&channel=&levels=a,b` | for each level, how far the cells whose peak over time reaches it lie from the source (horizontally), in the channel's stored unit |
 | `POST /simulations/isosurface` | `{"id": "...", "channel": "Species", "level": 0.02, "path": "C:\\cloud.obj"}` — writes the isosurface of the peak field as OBJ (metres, z up) |
 | `POST /simulations/field` | `{"id": "...", "channel": "Species", "path": "C:\\cloud.dsfield"}` — writes the peak field as a binary grid (`DSF1`, the grid, its corner and cell, the unit, then float32 values with i fastest) |
+| `GET /windfields` | the project's wind fields: their status (NotRun, Running, Ready, Failed), the progress and the last message of a run started here |
+| `POST /windfields/run` | `{"windField": "Weather"}` — by ID or name (the first wind field when left out): computes it with OpenFOAM (simpleFoam) around the project's geometry in the background and answers at once. The built-in solvers run only on a wind field that is Ready; an extender solver whose `readsWindField` is false in `GET /solvers` doesn't need it |
 | `GET /log?after=N` | what the server did |
 
 ```bash

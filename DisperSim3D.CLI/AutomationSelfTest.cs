@@ -208,6 +208,7 @@ namespace DisperSim3D.CLI
                 Check(listed?["options"]?.AsArray().Count == 3 && listed?["options"]?[0]?["kind"]?.GetValue<string>() == "Integer" &&
                       listed?["options"]?[0]?["defaultValue"]?.GetValue<string>() == "8" && listed?["options"]?[2]?["choices"]?.AsArray().Count == 2,
                       "GET /solvers lists an extender solver's options", listed?.ToJsonString());
+                Check(listed?["readsWindField"]?.GetValue<bool>() == true, "GET /solvers says whether an extender solver reads the wind field", listed?.ToJsonString());
                 JsonNode? withOptions = await PostJson(http, "simulations", new
                 {
                     source = "S-1", solver = OptionsStandIn.SolverId, name = "With options",
@@ -377,6 +378,12 @@ namespace DisperSim3D.CLI
                       "POST /project/new writes and opens a project with the gas, the weather and the geometry", newProject?.ToJsonString());
                 JsonNode? madeScene = await GetJson(http, "scene");
                 Check(madeScene?["name"]?.GetValue<string>() == "V-100 gas Medium", "the new project is the open one", madeScene?.ToJsonString());
+                JsonNode? winds = await GetJson(http, "windfields");
+                Check(winds?["windFields"]?.AsArray().Count == 1 && winds?["windFields"]?[0]?["name"]?.GetValue<string>() == "Weather" &&
+                      winds?["windFields"]?[0]?["status"]?.GetValue<string>() == "NotRun",
+                      "GET /windfields lists the new project's wind field, not run yet", winds?.ToJsonString());
+                var noWind = await http.PostAsync("windfields/run", new StringContent("{\"windField\": \"Nowhere\"}", Encoding.UTF8, "application/json"));
+                Check(noWind.StatusCode == HttpStatusCode.NotFound, "running an unknown wind field is 404");
                 var badNew = await http.PostAsync("project/new", new StringContent("{\"path\": \"x.dsproj\"}", Encoding.UTF8, "application/json"));
                 Check(badNew.StatusCode == HttpStatusCode.BadRequest, "a new project that isn't .xml is 400");
                 JsonNode? madeSource = await PostJson(http, "sources", new { name = "Leak", position = new[] { 0.0, 0.0, 1.0 }, gas = "Natural gas", releaseRateKgS = 2.0 });
