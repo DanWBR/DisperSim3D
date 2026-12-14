@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using DWSIMCore.Foundation.CalculatorInterface;
 using DWSIMCore.Foundation.PropertyPackages;
+using DisperSim3D.Physics;
 
 namespace DisperSim3D.Core
 {
@@ -14,7 +15,7 @@ namespace DisperSim3D.Core
     /// One property-package instance is kept for the whole integration; each call builds a small
     /// material stream, so a flash costs a few milliseconds.
     /// </summary>
-    public sealed class AerosolCloudThermo
+    public sealed class AerosolCloudThermo : ICloudThermo
     {
         private const double R = 8.314462;
         private readonly Calculator _calc;
@@ -31,16 +32,6 @@ namespace DisperSim3D.Core
         public double ComponentMolarMass => _mw[0];
         /// <summary>Water mass fraction of the entrained (moist) air.</summary>
         public double AirWaterMassFraction => _wH2O;
-
-        public struct CloudState
-        {
-            public bool Ok;
-            public double T, RhoMix, LiquidFraction, VaporDensity, LiquidDensity, VaporMolarMass;
-            /// <summary>Condensed water mass flow / total water mass flow.</summary>
-            public double WaterLiquidFraction;
-            /// <summary>All liquid (component + water) / total cloud mass.</summary>
-            public double TotalLiquidMassFraction;
-        }
 
         private AerosolCloudThermo(Calculator calc, PropertyPackage pp, string compound, double P, double Tair, double rh)
         {

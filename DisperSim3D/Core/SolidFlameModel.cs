@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using DisperSim3D.Geometry;
 using DisperSim3D.Models;
+using DisperSim3D.Physics;
 
 namespace DisperSim3D.Core
 {
@@ -78,6 +79,8 @@ namespace DisperSim3D.Core
         {
             public FireSource Source { get; internal set; }
             public FlamePanel[] Panels { get; internal set; }
+            /// <summary>The same panels in the shared library's types, for the flux.</summary>
+            internal RadiatingPanel[] SharedPanels { get; set; }
             public double SepKwM2 { get; internal set; }
             public double FlameLengthM { get; internal set; }
             public double FlameDiameterM { get; internal set; }
@@ -89,64 +92,6 @@ namespace DisperSim3D.Core
             /// normalised over, because it is what the solid-flame literature and the
             /// published SEP measurements are normalised over.</summary>
             public double LateralAreaM2 { get; internal set; }
-        }
-
-        /// <summary>Rotates the release axis upward by the lift angle, in the vertical
-        /// plane containing it. An already-vertical axis comes back unchanged.</summary>
-        private static Vector3D LiftAxis(Vector3D axis, double liftAngleRad)
-        {
-            if (liftAngleRad <= 1e-9) return axis;
-
-            // Direction the flame travels over the ground. With none, it is vertical.
-            var horizontal = new Vector3D(axis.X, axis.Y, 0);
-            if (horizontal.Length < 1e-9) return axis;
-            horizontal.Normalize();
-
-            double cos = Math.Cos(liftAngleRad), sin = Math.Sin(liftAngleRad);
-            double alongGround = axis.X * horizontal.X + axis.Y * horizontal.Y;
-            double alongVertical = axis.Z;
-
-            double newGround = alongGround * cos - alongVertical * sin;
-            double newVertical = alongGround * sin + alongVertical * cos;
-
-            var lifted = new Vector3D(
-                horizontal.X * newGround,
-                horizontal.Y * newGround,
-                newVertical);
-            if (lifted.Length < 1e-9) return axis;
-            lifted.Normalize();
-            return lifted;
-        }
-
-        /// <summary>Panels one straight cylindrical section onto the array.</summary>
-        private static void AddSection(FlamePanel[] panels, ref int p,
-            Point3D start, Vector3D axis, Vector3D u, Vector3D v,
-            double length, int rings, int nCirc, double radius, double panelArea)
-        {
-            if (rings <= 0 || length <= 0) return;
-            for (int a = 0; a < rings; a++)
-            {
-                double s = (a + 0.5) / rings * length;
-                var centerline = new Point3D(
-                    start.X + axis.X * s,
-                    start.Y + axis.Y * s,
-                    start.Z + axis.Z * s);
-
-                for (int c = 0; c < nCirc; c++)
-                {
-                    double phi = 2.0 * Math.PI * (c + 0.5) / nCirc;
-                    double cos = Math.Cos(phi), sin = Math.Sin(phi);
-                    var normal = new Vector3D(
-                        u.X * cos + v.X * sin,
-                        u.Y * cos + v.Y * sin,
-                        u.Z * cos + v.Z * sin);
-                    var center = new Point3D(
-                        centerline.X + normal.X * radius,
-                        centerline.Y + normal.Y * radius,
-                        centerline.Z + normal.Z * radius);
-                    panels[p++] = new FlamePanel(center, normal, panelArea);
-                }
-            }
         }
 
         // ── Geometry ────────────────────────────────────────────────────────────
@@ -196,79 +141,18 @@ namespace DisperSim3D.Core
             double radius = 0.5 * FlameDiameter(source, length);
             if (radius < 1e-4) return Array.Empty<FlamePanel>();
 
-            // Orthonormal basis across the axis.
-            var seed = Math.Abs(axis.Z) < 0.9 ? new Vector3D(0, 0, 1) : new Vector3D(1, 0, 0);
-            var u = Vector3D.CrossProduct(axis, seed); u.Normalize();
-            var v = Vector3D.CrossProduct(axis, u);    v.Normalize();
-
             // A horizontal jet flame does not stay on its release axis: it runs straight
-            // while momentum dominates, then arcs upward. Splitting the axial rings
-            // between the two sections puts the lifted half where the flame actually is.
+            // while momentum dominates, then arcs upward (see HorizontalFlameShape).
             var shape = source.IsPoolFire
                 ? new HorizontalShape(length, 0, 0)
                 : HorizontalFlameShape(source, length);
 
-            var buoyantAxis = LiftAxis(axis, shape.LiftAngleRad);
-            double momentumLength = Math.Min(shape.MomentumLengthM, length);
-            double buoyantLength = length - momentumLength;
-
-            int momentumRings = (int)Math.Round(nAxial * momentumLength / length);
-            if (momentumRings < 0) momentumRings = 0;
-            if (momentumRings > nAxial) momentumRings = nAxial;
-            int buoyantRings = nAxial - momentumRings;
-
-            double panelArea = (2.0 * Math.PI * radius / nCirc) * (length / nAxial);
-            var panels = new FlamePanel[nCirc * nAxial + nCirc];
-            int p = 0;
-
-            var jointPoint = new Point3D(
-                basePoint.X + axis.X * momentumLength,
-                basePoint.Y + axis.Y * momentumLength,
-                basePoint.Z + axis.Z * momentumLength);
-
-            AddSection(panels, ref p, basePoint, axis, u, v,
-                momentumLength, momentumRings, nCirc, radius, panelArea);
-            // The buoyant section needs its own cross-axis basis. Reusing the one built
-            // for the release axis leaves the panel normals no longer perpendicular to
-            // the section they wrap, and at a steep lift angle the tube degenerates
-            // entirely — which is what turned Test 1083's downrange radiometers from
-            // under-predicted into nearly dark.
-            var seed2 = Math.Abs(buoyantAxis.Z) < 0.9 ? new Vector3D(0, 0, 1) : new Vector3D(1, 0, 0);
-            var u2 = Vector3D.CrossProduct(buoyantAxis, seed2); u2.Normalize();
-            var v2 = Vector3D.CrossProduct(buoyantAxis, u2);    v2.Normalize();
-
-            AddSection(panels, ref p, jointPoint, buoyantAxis, u2, v2,
-                buoyantLength, buoyantRings, nCirc, radius, panelArea);
-
-            // The tip cap below sits at the end of the buoyant section, not on the
-            // original axis.
-            axis = buoyantAxis;
-            basePoint = jointPoint;
-            length = buoyantLength;
-            u = u2;
-            v = v2;
-
-            // Tip cap: nCirc wedges of the end disc, placed at the area centroid radius
-            // 2r/3 so the quadrature is not all bunched at the axis, each facing along
-            // the flame axis.
-            double capArea = Math.PI * radius * radius / nCirc;
-            double capRadius = 2.0 * radius / 3.0;
-            var tipCenter = new Point3D(
-                basePoint.X + axis.X * length,
-                basePoint.Y + axis.Y * length,
-                basePoint.Z + axis.Z * length);
-
-            for (int c = 0; c < nCirc; c++)
-            {
-                double phi = 2.0 * Math.PI * (c + 0.5) / nCirc;
-                double cos = Math.Cos(phi), sin = Math.Sin(phi);
-                var center = new Point3D(
-                    tipCenter.X + (u.X * cos + v.X * sin) * capRadius,
-                    tipCenter.Y + (u.Y * cos + v.Y * sin) * capRadius,
-                    tipCenter.Z + (u.Z * cos + v.Z * sin) * capRadius);
-                panels[p++] = new FlamePanel(center, axis, capArea);
-            }
-
+            var shared = SolidFlame.BuildPanels(new Vec3(basePoint.X, basePoint.Y, basePoint.Z), new Vec3(axis.X, axis.Y, axis.Z),
+                length, radius, shape.MomentumLengthM, shape.LiftAngleRad, nCirc, nAxial);
+            var panels = new FlamePanel[shared.Length];
+            for (int i = 0; i < shared.Length; i++)
+                panels[i] = new FlamePanel(new Point3D(shared[i].Center.X, shared[i].Center.Y, shared[i].Center.Z),
+                    new Vector3D(shared[i].Normal.X, shared[i].Normal.Y, shared[i].Normal.Z), shared[i].AreaM2);
             return panels;
         }
 
@@ -374,29 +258,10 @@ namespace DisperSim3D.Core
         /// shorter than the correlation's range returns 1 (no attenuation).
         /// </summary>
         public static double Transmissivity(double distanceM, double ambientTempK, double relativeHumidity)
-        {
-            if (distanceM <= 0) return 1.0;
-            double rh = relativeHumidity;
-            if (rh <= 0) return 1.0;
-            if (rh > 1.0) rh /= 100.0;             // tolerate 0..100 as well as 0..1
-            rh = Math.Min(rh, 1.0);
-
-            double pw = rh * SaturationVapourPressurePa(ambientTempK);
-            double x = pw * distanceM;             // Pa·m
-            if (x < 1.0) return 1.0;
-
-            double tau = 2.02 * Math.Pow(x, -0.09);
-            return tau < 0 ? 0 : (tau > 1 ? 1 : tau);
-        }
+            => SolidFlame.Transmissivity(distanceM, ambientTempK, relativeHumidity);
 
         /// <summary>Buck (1981) saturation vapour pressure over water, in Pa.</summary>
-        public static double SaturationVapourPressurePa(double tempK)
-        {
-            double tc = tempK - 273.15;
-            if (tc < -60) tc = -60;
-            if (tc > 100) tc = 100;
-            return 611.21 * Math.Exp((18.678 - tc / 234.5) * (tc / (257.14 + tc)));
-        }
+        public static double SaturationVapourPressurePa(double tempK) => SolidFlame.SaturationVapourPressurePa(tempK);
 
         // ── Flux ────────────────────────────────────────────────────────────────
 
@@ -427,6 +292,7 @@ namespace DisperSim3D.Core
             {
                 Source = source,
                 Panels = panels,
+                SharedPanels = ToShared(panels),
                 FlameLengthM = length,
                 FlameDiameterM = diameter,
                 FlameAreaM2 = area,
@@ -454,56 +320,18 @@ namespace DisperSim3D.Core
             if (emitter?.Panels == null || emitter.Panels.Length == 0 || emitter.SepKwM2 <= 0)
                 return 0;
 
-            // A receiver closer than this to a panel centre sits essentially on the flame
-            // surface; clamping keeps 1/r² finite instead of returning an infinite flux.
-            double minDistance = Math.Max(0.05, 0.1 * emitter.FlameDiameterM);
+            return SolidFlame.FluxKwM2(emitter.SharedPanels ?? ToShared(emitter.Panels), emitter.SepKwM2, emitter.FlameDiameterM,
+                new Vec3(receiver.X, receiver.Y, receiver.Z), (ReceiverOrientation)(int)mode, ambientTempK, relativeHumidity,
+                occluder?.Shared);
+        }
 
-            double gx = 0, gy = 0, gz = 0;
-            var panels = emitter.Panels;
-
+        private static RadiatingPanel[] ToShared(FlamePanel[] panels)
+        {
+            var r = new RadiatingPanel[panels.Length];
             for (int i = 0; i < panels.Length; i++)
-            {
-                double dx = panels[i].Center.X - receiver.X;
-                double dy = panels[i].Center.Y - receiver.Y;
-                double dz = panels[i].Center.Z - receiver.Z;
-                double r = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-                if (r < minDistance) r = minDistance;
-
-                double ux = dx / r, uy = dy / r, uz = dz / r;
-
-                // cos θ_s: the panel only radiates toward the receiver if the receiver is
-                // on the outward side of it — this is what makes the far side of the
-                // flame cylinder invisible, i.e. self-shielding.
-                var n = panels[i].Normal;
-                double cosSource = -(n.X * ux + n.Y * uy + n.Z * uz);
-                if (cosSource <= 0) continue;
-
-                // A panel the geometry hides contributes nothing — this is the whole
-                // of the obstacle shading, and it works precisely because the view
-                // factor is integrated panel by panel.
-                if (occluder != null && occluder.Blocks(receiver, panels[i].Center)) continue;
-
-                double tau = Transmissivity(r, ambientTempK, relativeHumidity);
-                double w = tau * cosSource * panels[i].AreaM2 / (Math.PI * r * r);
-
-                gx += w * ux; gy += w * uy; gz += w * uz;
-            }
-
-            double viewFactor;
-            switch (mode)
-            {
-                case ReceiverMode.Horizontal:
-                    viewFactor = gz > 0 ? gz : 0;
-                    break;
-                case ReceiverMode.Vertical:
-                    viewFactor = Math.Sqrt(gx * gx + gy * gy);
-                    break;
-                default: // MaxOriented — the orientation that sees the most flame.
-                    viewFactor = Math.Sqrt(gx * gx + gy * gy + gz * gz);
-                    break;
-            }
-
-            return emitter.SepKwM2 * viewFactor;
+                r[i] = new RadiatingPanel(new Vec3(panels[i].Center.X, panels[i].Center.Y, panels[i].Center.Z),
+                    new Vec3(panels[i].Normal.X, panels[i].Normal.Y, panels[i].Normal.Z), panels[i].AreaM2);
+            return r;
         }
 
         /// <summary>Prepares every source in a scenario that is set to the solid-flame

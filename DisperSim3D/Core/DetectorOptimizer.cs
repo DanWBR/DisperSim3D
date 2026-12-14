@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DisperSim3D.Geometry;
 using DisperSim3D.Models;
+using DisperSim3D.Physics;
 
 namespace DisperSim3D.Core
 {

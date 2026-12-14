@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 
-namespace DisperSim3D.Core
+namespace DisperSim3D.Physics
 {
     /// <summary>
     /// Solver for the unweighted Set Covering Problem:
