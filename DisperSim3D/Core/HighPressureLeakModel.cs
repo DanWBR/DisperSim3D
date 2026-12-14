@@ -173,19 +173,9 @@ namespace DisperSim3D.Core
         public static (double DiameterM, double VelocityMS, double TemperatureK) ComputeMomentumSource(
             HighPressureLeakParams p, double massFlowKgS)
         {
-            double gamma = p.GasGamma > 1 ? p.GasGamma : 1.31;
-            double m = p.GasMolarMassKgMol > 0 ? p.GasMolarMassKgMol : 0.016;
-            double t0 = p.VesselTemperatureK > 0 ? p.VesselTemperatureK : 288.15;
-            double pa = p.AmbientPressurePa > 0 ? p.AmbientPressurePa : 101325.0;
-            if (massFlowKgS <= 0 || p.VesselPressurePa <= 0) return (0, 0, t0);
-
-            double tc = 2 * t0 / (gamma + 1);
-            double pc = p.VesselPressurePa * Math.Pow(2 / (gamma + 1), gamma / (gamma - 1));
-            double uc = Math.Sqrt(gamma * R * tc / m);
-            double rhoC = pc * m / (R * tc);
-            double ue = uc + Math.Max(0, pc - pa) / (rhoC * uc);
-            double rhoE = pa * m / (R * t0);
-            return (Math.Sqrt(4 * massFlowKgS / (Math.PI * rhoE * ue)), ue, t0);
+            DisperSim3D.Physics.ExpandedJet.MomentumSource(p.VesselPressurePa, p.VesselTemperatureK, p.GasGamma,
+                p.GasMolarMassKgMol, p.AmbientPressurePa, massFlowKgS, out double d, out double u, out double t);
+            return (d, u, t);
         }
 
         /// <summary>
