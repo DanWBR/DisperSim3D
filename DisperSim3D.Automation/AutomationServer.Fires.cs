@@ -24,6 +24,7 @@ namespace DisperSim3D.Automation
                 s.DisplayName,
                 s.Aliases,
                 s.IsSteady,
+                s.ReadsWindField,
                 capabilities = s.Capabilities.ToString(),
                 dispersion = (s.Capabilities & SolverCapabilities.Dispersion) != 0,
                 fire = (s.Capabilities & SolverCapabilities.Fire) != 0,

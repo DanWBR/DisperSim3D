@@ -43,6 +43,8 @@ namespace DisperSim3D.Automation
             "GET  /viewport.png?width=&height= the 3D view as a PNG",
             "POST /viewport/save               {\"path\": \"C:\\\\view.png\", \"width\": 0, \"height\": 0}",
             "GET  /solvers                     the built-in solvers and the extender solvers with their capabilities and options",
+            "GET  /windfields                  the project's wind fields: status (NotRun, Running, Ready, Failed) and progress",
+            "POST /windfields/run              {\"windField\": \"...\"} (id or name; the first when left out) computes it with OpenFOAM in the background; the built-in solvers need it Ready",
             "GET  /simulations                 the project's simulations and their runs",
             "POST /simulations                 {\"source\": \"Release 01\", \"solver\": \"GaussianPlume\" (or an extender solver's ID or code), \"windField\": \"...\", \"durationS\": 300, ...}; or {\"fireSource\"|\"ignition\": \"...\", \"solver\": a fire solver} for a fire run; or {\"explosion\": \"...\", \"solver\": an explosion solver, \"durationS\": 1} for an explosion run; \"options\": {\"key\": value} sets the solver's options",
             "POST /simulations/options         {\"id\": \"...\", \"options\": {\"key\": value, \"other\": null}} sets (null: clears) options of its extender solver",
@@ -346,6 +348,10 @@ namespace DisperSim3D.Automation
                     return await OnUiGateAsync(() => SaveViewportAsync(r));
                 case "GET /solvers":
                     return JsonResponse(200, Solvers());
+                case "GET /windfields":
+                    return await WindFieldsAsync();
+                case "POST /windfields/run":
+                    return await OnUiGateAsync(() => RunWindFieldAsync(r));
                 case "GET /simulations":
                     return JsonResponse(200, new { simulations = await SimulationsAsync() });
                 case "POST /simulations":
