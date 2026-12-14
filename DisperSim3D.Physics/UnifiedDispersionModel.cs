@@ -937,6 +937,30 @@ namespace DisperSim3D.Physics
             return pts;
         }
 
+        /// <summary>The integrated cloud, section by section from the source: the downwind distance, the
+        /// centreline height, the radii and exponents of the profile c0 exp(-(|y|/Ry)^m) exp(-(|z - zc|/Rz)^n)
+        /// (from the ground when the cloud is grounded), the centreline concentration (kg/m³) and mass fraction,
+        /// the density and temperature of the cloud and the liquid fraction of the released component.</summary>
+        public List<CloudSection> Sections()
+        {
+            var l = new List<CloudSection>(_path.Count);
+            foreach (var p in _path)
+                l.Add(new CloudSection { X = p.x, Z = p.z, Ry = p.Ry, Rz = p.Rz, M = p.m, N = p.n, Cc = p.cc, Yc = p.Yc, Rho = p.rho, T = p.T, LiquidFraction = p.fL, Grounded = p.grounded });
+            return l;
+        }
+
+        /// <summary>The molar mass of the released gas the model converts the fractions with, kg/mol.</summary>
+        public double GasMolarMassKgPerMol => _mwGas;
+
+        /// <summary>The volume (mole) fraction of the released gas for a mass fraction of it in air.</summary>
+        public double VolumeFractionOf(double massFraction)
+        {
+            if (massFraction <= 0) return 0;
+            double Y = Math.Min(massFraction, 1.0);
+            double ng = Y / _mwGas, na = (1 - Y) / MwAir;
+            return ng / (ng + na);
+        }
+
         /// <summary>Gas volume (mole) fraction of the local mixture.</summary>
         public double EvaluateVolumeFraction(double x, double y, double z)
         {
@@ -945,5 +969,12 @@ namespace DisperSim3D.Physics
             double ng = Y / _mwGas, na = (1 - Y) / MwAir;
             return ng / (ng + na);
         }
+    }
+
+    /// <summary>One section of an integrated cloud (see <see cref="UnifiedDispersionModel.Sections"/>).</summary>
+    public struct CloudSection
+    {
+        public double X, Z, Ry, Rz, M, N, Cc, Yc, Rho, T, LiquidFraction;
+        public bool Grounded;
     }
 }
