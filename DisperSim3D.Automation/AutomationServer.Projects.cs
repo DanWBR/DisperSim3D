@@ -211,5 +211,42 @@ namespace DisperSim3D.Automation
             File.WriteAllText(path, sb.ToString());
             return JsonResponse(200, new { ok = true, path, triangles });
         }
+
+        /// <summary>
+        /// POST /simulations/field: {"id", "channel", "path"}: writes the peak over time of a stored field as a ".dsfield"
+        /// file, little-endian: "DSF1", int32 nx, ny, nz, float64 x0, y0, z0 (the grid's corner, as the isosurfaces take it)
+        /// and the cubic cell size, a UTF-8 unit string (int32 length, bytes), then nx·ny·nz float32 values with i fastest,
+        /// then j, then k.
+        /// </summary>
+        private async Task<Response> SimulationFieldAsync(Request r)
+        {
+            JsonObject body = ReadJson(r);
+            string key = RequiredString(body, "id");
+            string path = RequiredString(body, "path");
+            var channel = FindChannel(OptionalString(body, "channel"));
+            var (_, sim) = await SceneAndSimulationAsync(key);
+            var result = StoredFields.Load(sim, channel) ?? throw new HttpError(404, "The simulation did not store " + channel.Name + ".");
+            var peak = StoredFields.Collapse(result, channel, ViewTimeMode.PeakOverTime)
+                ?? throw new HttpError(404, "The simulation did not store " + channel.Name + ".");
+            int nx = peak.GetLength(0), ny = peak.GetLength(1), nz = peak.GetLength(2);
+            double half = StoredFields.Half(sim);
+            double cell = 2.0 * half / nx;
+            string unit = channel.Suffix == "" ? (FieldTransform.StoresSpeciesAsKgPerM3(sim) ? "kg/m³" : "mass fraction") : channel.Unit;
+            string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+            using (var w = new BinaryWriter(File.Create(path)))
+            {
+                w.Write(Encoding.ASCII.GetBytes("DSF1"));
+                w.Write(nx); w.Write(ny); w.Write(nz);
+                w.Write(sim.SnapshotDomainCenterX - half); w.Write(sim.SnapshotDomainCenterY - half); w.Write(0.0); w.Write(cell);
+                byte[] u = Encoding.UTF8.GetBytes(unit);
+                w.Write(u.Length); w.Write(u);
+                for (int k = 0; k < nz; k++)
+                    for (int j = 0; j < ny; j++)
+                        for (int i = 0; i < nx; i++)
+                            w.Write((float)peak[i, j, k]);
+            }
+            return JsonResponse(200, new { ok = true, path, grid = new[] { nx, ny, nz }, cellM = cell, unit });
+        }
     }
 }

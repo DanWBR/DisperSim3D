@@ -387,6 +387,8 @@ namespace DisperSim3D.CLI
                 Check(noLevels.StatusCode == HttpStatusCode.NotFound, "the levels of a simulation without results are 404");
                 var noIso = await http.PostAsync("simulations/isosurface", new StringContent("{\"id\": \"" + madeId + "\", \"level\": 0.03, \"path\": \"x.obj\"}", Encoding.UTF8, "application/json"));
                 Check(noIso.StatusCode == HttpStatusCode.NotFound, "the isosurface of a simulation without results is 404");
+                var noField = await http.PostAsync("simulations/field", new StringContent("{\"id\": \"" + madeId + "\", \"path\": \"x.dsfield\"}", Encoding.UTF8, "application/json"));
+                Check(noField.StatusCode == HttpStatusCode.NotFound, "the field of a simulation without results is 404");
                 var badChannel = await http.GetAsync("simulations/levels?id=" + madeId + "&channel=Nothing&levels=1");
                 Check(badChannel.StatusCode == HttpStatusCode.BadRequest, "an unknown channel is 400");
 

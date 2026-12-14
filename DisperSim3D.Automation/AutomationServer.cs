@@ -38,6 +38,7 @@ namespace DisperSim3D.Automation
             "POST /project/save                {\"path\": \"C:\\\\project.dsproj\"} (path optional)",
             "POST /project/new                 {\"path\": \"C:\\\\release.xml\", \"gas\": {...}, \"meteo\": {...}, \"decorations\": [{\"path\": \"plant.obj\"}]} writes and opens a new project",
             "GET  /simulations/levels?id=&channel=&levels=a,b  how far each level of its peak field reaches from the source",
+            "POST /simulations/field           {\"id\": \"...\", \"channel\": \"Species\", \"path\": \"C:\\\\cloud.dsfield\"} writes its peak field as a binary grid",
             "POST /simulations/isosurface      {\"id\": \"...\", \"channel\": \"Species\", \"level\": 0.02, \"path\": \"C:\\\\cloud.obj\"} writes the isosurface of its peak field as OBJ",
             "GET  /viewport.png?width=&height= the 3D view as a PNG",
             "POST /viewport/save               {\"path\": \"C:\\\\view.png\", \"width\": 0, \"height\": 0}",
@@ -365,6 +366,8 @@ namespace DisperSim3D.Automation
                     return await SimulationLevelsAsync(r);
                 case "POST /simulations/isosurface":
                     return await SimulationIsosurfaceAsync(r);
+                case "POST /simulations/field":
+                    return await SimulationFieldAsync(r);
                 case "POST /project/new":
                     return await OnUiGateAsync(() => NewProjectAsync(r));
                 case "GET /simulations/probes":
